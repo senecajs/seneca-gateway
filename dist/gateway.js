@@ -9,6 +9,10 @@ function gateway(options) {
     const Jsonic = seneca.util.Jsonic;
     const allowed = new Patrun({ gex: true });
     const errid = seneca.util.Nid({ length: 9 });
+    // For the router of the allowed parameters of each message pattern, the
+    // same parameter patterns, each with itself and its data, to tell which
+    // patterns a message that has an object or an array value matches.
+    const paramPatterns = new WeakMap();
     const checkAllowed = null != options.allow;
     if (checkAllowed) {
         for (let msgCanon in options.allow) {
@@ -24,12 +28,43 @@ function gateway(options) {
                 paramAllowed = 0 < paramPatObjs.length ?
                     paramPatObjs.reduce((patrun, pp) => (patrun.add(pp, JSON.stringify(pp).replace(/"/g, ''))), new Patrun({ gex: true })) :
                     true;
+                if (true !== paramAllowed) {
+                    paramPatterns.set(paramAllowed, paramPatObjs.reduce((patrun, pp) => (patrun.add(pp, {
+                        pattern: pp,
+                        data: JSON.stringify(pp).replace(/"/g, '')
+                    })), new Patrun({ gex: true })));
+                }
             }
             if (options.debug.log) {
                 root.log.debug('gateway-allow-pattern', msgCanonObj, paramPatObjs);
             }
             allowed.add(msgCanonObj, paramAllowed);
         }
+    }
+    // The data of the allowed parameter pattern that a message matches, or
+    // nothing. A message with no object or array value is matched as it is.
+    // An object or an array is put in as the text PRESENT, and allowed only
+    // by a pattern that has '*' there, or nothing: never by an exact value
+    // or a glob, even one that matches that text, such as '?*'.
+    function allowedParams(allowParams, msg) {
+        let subject = {};
+        let objects = [];
+        for (let key of Object.keys(msg)) {
+            let value = msg[key];
+            if (null != value && 'object' === typeof value) {
+                subject[key] = PRESENT;
+                objects.push(key);
+            }
+            else {
+                subject[key] = value;
+            }
+        }
+        if (0 === objects.length) {
+            return allowParams.find(msg);
+        }
+        let found = paramPatterns.get(allowParams).find(subject, false, true)
+            .find((entry) => objects.every((key) => undefined === entry.pattern[key] || '*' === entry.pattern[key]));
+        return found ? found.data : null;
     }
     const hooknames = [
         // Functions to modify the custom object in Seneca message meta$ descriptions
@@ -108,7 +143,7 @@ function gateway(options) {
                     allowMsg = true;
                 }
                 else if (allowParams === null || allowParams === void 0 ? void 0 : allowParams.find) {
-                    allowMsg = allowParams.find(present(msg));
+                    allowMsg = allowedParams(allowParams, msg);
                 }
                 if (!allowMsg) {
                     let errdesc = {
@@ -260,20 +295,9 @@ function gateway(options) {
 // when the message is checked against the allowed parameters. Seneca's
 // router matches a pattern only to a string, a number or a boolean, so
 // such a value, an entity or a query for one, would match no parameter
-// pattern, not even '*'. Put in as this text, it is present: a '*'
-// parameter matches it, and an exact value or a glob does not, as no
-// pattern names it.
+// pattern, not even '*'. Put in as this text, it is present to the router,
+// and the message is then allowed only by a pattern that has '*' there.
 const PRESENT = '\u0000seneca-gateway:present';
-// The message to check against the allowed parameters: the same values,
-// but for each object or array, which is PRESENT.
-function present(msg) {
-    let subject = {};
-    for (let key of Object.keys(msg)) {
-        let value = msg[key];
-        subject[key] = null != value && 'object' === typeof value ? PRESENT : value;
-    }
-    return subject;
-}
 function nundef(o) {
     for (let p in o) {
         if (undefined === o[p]) {
