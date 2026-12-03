@@ -321,5 +321,99 @@ describe('gateway', () => {
 
   })
 
+
+  test('allow-params-present', async () => {
+    const seneca = Seneca({ legacy: false }).test().use(Gateway, {
+      allow: {
+        'role:entity,cmd:save': ['ent:*'],
+        'role:entity,cmd:list': ['q:*', 'tags:*'],
+        'role:note,cmd:load': ['owner:alice', 'group:a*'],
+      }
+    })
+      .message('role:entity,cmd:save', async function(msg: any) {
+        return { ok: true, cmd: 'save' }
+      })
+      .message('role:entity,cmd:list', async function(msg: any) {
+        return { ok: true, cmd: 'list' }
+      })
+      .message('role:note,cmd:load', async function(msg: any) {
+        return { ok: true, cmd: 'load' }
+      })
+
+    await seneca.ready()
+    let handler = seneca.export('gateway/handler')
+
+    // An object or an array is present, so a '*' parameter matches it.
+    expect(await handler({ role: 'entity', cmd: 'save', ent: { id: 'e1' } }))
+      .toMatchObject({ out: { ok: true, cmd: 'save' } })
+    expect(await handler({ role: 'entity', cmd: 'list', q: { name: 'a' } }))
+      .toMatchObject({ out: { ok: true, cmd: 'list' } })
+    expect(await handler({ role: 'entity', cmd: 'list', tags: ['a', 'b'] }))
+      .toMatchObject({ out: { ok: true, cmd: 'list' } })
+    expect(await handler({ role: 'entity', cmd: 'list', q: 'name:a' }))
+      .toMatchObject({ out: { ok: true, cmd: 'list' } })
+
+    expect(await handler({ role: 'entity', cmd: 'save' })).toMatchObject({
+      error: true,
+      out: { code: 'not-allowed' }
+    })
+    expect(await handler({ role: 'entity', cmd: 'save', ent: null }))
+      .toMatchObject({ error: true, out: { code: 'not-allowed' } })
+
+    // An exact value or a glob matches only a string, a number or a
+    // boolean, never an object or an array.
+    expect(await handler({ role: 'note', cmd: 'load', owner: 'alice' }))
+      .toMatchObject({ out: { ok: true, cmd: 'load' } })
+    expect(await handler({ role: 'note', cmd: 'load', owner: { name: 'alice' } }))
+      .toMatchObject({ error: true, out: { code: 'not-allowed' } })
+    expect(await handler({ role: 'note', cmd: 'load', group: 'admin' }))
+      .toMatchObject({ out: { ok: true, cmd: 'load' } })
+    expect(await handler({ role: 'note', cmd: 'load', group: ['admin'] }))
+      .toMatchObject({ error: true, out: { code: 'not-allowed' } })
+  })
+
+
+  test('allow-params-present-only-under-star', async () => {
+    // A glob or an exact value never allows an object or an array, even
+    // one that would match the text that stands for it.
+    const seneca = Seneca({ legacy: false }).test().use(Gateway, {
+      allow: {
+        'role:note,cmd:load': [
+          'group:"?*"', 'kind:"*present"', 'label:""', 'tag:*,owner:alice'
+        ],
+      }
+    })
+      .message('role:note,cmd:load', async function(msg: any) {
+        return { ok: true }
+      })
+
+    await seneca.ready()
+    let handler = seneca.export('gateway/handler')
+    const load = { role: 'note', cmd: 'load' }
+    const denied = { error: true, out: { code: 'not-allowed' } }
+
+    expect(await handler({ ...load, group: 'admin' }))
+      .toMatchObject({ out: { ok: true } })
+    expect(await handler({ ...load, group: {} })).toMatchObject(denied)
+    expect(await handler({ ...load, group: ['admin'] })).toMatchObject(denied)
+
+    expect(await handler({ ...load, kind: 'is-present' }))
+      .toMatchObject({ out: { ok: true } })
+    expect(await handler({ ...load, kind: { a: 1 } })).toMatchObject(denied)
+
+    expect(await handler({ ...load, label: '' }))
+      .toMatchObject({ out: { ok: true } })
+    expect(await handler({ ...load, label: [] })).toMatchObject(denied)
+
+    // An object under '*' with every other value matching, and not
+    // otherwise.
+    expect(await handler({ ...load, tag: ['a'], owner: 'alice' }))
+      .toMatchObject({ out: { ok: true } })
+    expect(await handler({ ...load, tag: ['a'], owner: 'bob' }))
+      .toMatchObject(denied)
+    expect(await handler({ ...load, tag: ['a'], owner: { n: 'alice' } }))
+      .toMatchObject(denied)
+  })
+
 })
 

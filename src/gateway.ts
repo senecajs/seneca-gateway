@@ -66,6 +66,11 @@ function gateway(this: Seneca.Instance, options: GatewayOptions) {
   const allowed = new Patrun({ gex: true })
   const errid = seneca.util.Nid({ length: 9 })
 
+  // For the router of the allowed parameters of each message pattern, the
+  // same parameter patterns, each with itself and its data, to tell which
+  // patterns a message that has an object or an array value matches.
+  const paramPatterns: WeakMap<object, any> = new WeakMap()
+
   const checkAllowed = null != options.allow
 
   if (checkAllowed) {
@@ -74,7 +79,7 @@ function gateway(this: Seneca.Instance, options: GatewayOptions) {
       let paramPats = options.allow[msgCanon]
       let paramPatObjs
 
-      let paramAllowed = false
+      let paramAllowed: any = false
 
       if (true === paramPats) {
         paramAllowed = true
@@ -85,6 +90,14 @@ function gateway(this: Seneca.Instance, options: GatewayOptions) {
           paramPatObjs.reduce((patrun: typeof Patrun, pp: object) =>
             (patrun.add(pp, JSON.stringify(pp).replace(/"/g, ''))), new Patrun({ gex: true })) :
           true
+        if (true !== paramAllowed) {
+          paramPatterns.set(paramAllowed, paramPatObjs.reduce(
+            (patrun: typeof Patrun, pp: object) =>
+            (patrun.add(pp, {
+              pattern: pp,
+              data: JSON.stringify(pp).replace(/"/g, '')
+            })), new Patrun({ gex: true })))
+        }
       }
 
       if (options.debug.log) {
@@ -93,6 +106,37 @@ function gateway(this: Seneca.Instance, options: GatewayOptions) {
 
       allowed.add(msgCanonObj, paramAllowed)
     }
+  }
+
+
+  // The data of the allowed parameter pattern that a message matches, or
+  // nothing. A message with no object or array value is matched as it is.
+  // An object or an array is put in as the text PRESENT, and allowed only
+  // by a pattern that has '*' there, or nothing: never by an exact value
+  // or a glob, even one that matches that text, such as '?*'.
+  function allowedParams(allowParams: any, msg: any) {
+    let subject: any = {}
+    let objects: string[] = []
+    for (let key of Object.keys(msg)) {
+      let value = msg[key]
+      if (null != value && 'object' === typeof value) {
+        subject[key] = PRESENT
+        objects.push(key)
+      }
+      else {
+        subject[key] = value
+      }
+    }
+
+    if (0 === objects.length) {
+      return allowParams.find(msg)
+    }
+
+    let found = paramPatterns.get(allowParams).find(subject, false, true)
+      .find((entry: any) => objects.every((key: string) =>
+        undefined === entry.pattern[key] || '*' === entry.pattern[key]))
+
+    return found ? found.data : null
   }
 
 
@@ -195,7 +239,7 @@ function gateway(this: Seneca.Instance, options: GatewayOptions) {
           allowMsg = true
         }
         else if (allowParams?.find) {
-          allowMsg = allowParams.find(msg)
+          allowMsg = allowedParams(allowParams, msg)
         }
 
 
@@ -376,6 +420,15 @@ function gateway(this: Seneca.Instance, options: GatewayOptions) {
     }
   }
 }
+
+
+// The text that stands for a message value that is an object or an array
+// when the message is checked against the allowed parameters. Seneca's
+// router matches a pattern only to a string, a number or a boolean, so
+// such a value, an entity or a query for one, would match no parameter
+// pattern, not even '*'. Put in as this text, it is present to the router,
+// and the message is then allowed only by a pattern that has '*' there.
+const PRESENT = '\u0000seneca-gateway:present'
 
 
 function nundef(o: any) {
