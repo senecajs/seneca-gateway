@@ -108,7 +108,7 @@ function gateway(options) {
                     allowMsg = true;
                 }
                 else if (allowParams === null || allowParams === void 0 ? void 0 : allowParams.find) {
-                    allowMsg = allowParams.find(msg);
+                    allowMsg = allowParams.find(present(msg));
                 }
                 if (!allowMsg) {
                     let errdesc = {
@@ -255,6 +255,24 @@ function gateway(options) {
             parseJSON,
         }
     };
+}
+// The text that stands for a message value that is an object or an array
+// when the message is checked against the allowed parameters. Seneca's
+// router matches a pattern only to a string, a number or a boolean, so
+// such a value, an entity or a query for one, would match no parameter
+// pattern, not even '*'. Put in as this text, it is present: a '*'
+// parameter matches it, and an exact value or a glob does not, as no
+// pattern names it.
+const PRESENT = '\u0000seneca-gateway:present';
+// The message to check against the allowed parameters: the same values,
+// but for each object or array, which is PRESENT.
+function present(msg) {
+    let subject = {};
+    for (let key of Object.keys(msg)) {
+        let value = msg[key];
+        subject[key] = null != value && 'object' === typeof value ? PRESENT : value;
+    }
+    return subject;
 }
 function nundef(o) {
     for (let p in o) {

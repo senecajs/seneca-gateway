@@ -18,3 +18,13 @@ First entry of this change log. Earlier versions are on npm and in the git histo
   now stops the plugin with `invalid_plugin_option` (B13).
 * TypeScript: the types are built against the Seneca 4 declarations.
   The plugin function is typed `this: Seneca.Instance` (B10).
+* A `*` in an allowed parameter pattern matches a message value that is
+  an object or an array, as with Seneca 3. Seneca 4's router matches a
+  pattern only to a string, a number or a boolean, so with
+  `allow: { 'role:entity,cmd:save': ['ent:*'] }` every save was refused
+  as `not-allowed`, as `ent` is an object. Such a value now counts as
+  present: a `*` parameter matches it, and an exact value or a glob does
+  not.
+* An allowed parameter pattern whose own value is a list, such as
+  `ids:[1,2]`, makes the plugin fail to load, which stops Seneca. With
+  Seneca 3 it matched the text `1,2`.
