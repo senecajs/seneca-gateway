@@ -1,4 +1,7 @@
 
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+
 import Gateway from '../src/gateway'
 
 const Seneca = require('seneca')
@@ -42,13 +45,13 @@ describe('gateway', () => {
     await seneca.ready()
     let handler = seneca.export('gateway/handler')
     let result = await handler({ foo: 1, q: 99 })
-    expect(result.out.meta$.id).toBeDefined()
-    expect(result.out).toMatchObject({ q: 99, ay: 2, ax: 1, az: 3, safe: false })
+    assert.notEqual(result.out.meta$.id, undefined)
+    assert.partialDeepStrictEqual(result.out, { q: 99, ay: 2, ax: 1, az: 3, safe: false })
 
 
     // Can't make unsafe safe!
     result = await handler({ foo: 1, q: 99, custom$: { safe: true } })
-    expect(result.out).toMatchObject({ q: 99, ay: 2, ax: 1, az: 3, safe: false })
+    assert.partialDeepStrictEqual(result.out, { q: 99, ay: 2, ax: 1, az: 3, safe: false })
   })
 
 
@@ -71,7 +74,7 @@ describe('gateway', () => {
     await seneca.ready()
     let handler = seneca.export('gateway/handler')
     let result = await handler({ foo: 1 })
-    expect(result.out).toMatchObject({ w: 4, z: 3, zz: { a: 1 }, safe: false })
+    assert.partialDeepStrictEqual(result.out, { w: 4, z: 3, zz: { a: 1 }, safe: false })
   })
 
 
@@ -82,7 +85,7 @@ describe('gateway', () => {
     await seneca.ready()
     // console.log(seneca.list_plugins())
     // console.log(seneca.list('sys:gateway'))
-    expect(seneca.list('sys:gateway')).toEqual([
+    assert.deepEqual(seneca.list('sys:gateway'), [
       { add: 'hook', sys: 'gateway', tag: 'foo' },
       { get: 'hooks', sys: 'gateway', tag: 'foo' }
     ])
@@ -111,7 +114,7 @@ describe('gateway', () => {
     result.out.meta$.id = 'METAID'
     result.meta = { pattern: result.meta.pattern }
 
-    expect(result).toEqual({
+    assert.deepEqual(result, {
       error: false,
       meta: {
         pattern: 'foo:1'
@@ -130,7 +133,7 @@ describe('gateway', () => {
     result.out.meta$.id = 'METAID'
     result.meta = { pattern: result.meta.pattern }
 
-    expect(result).toMatchObject({
+    assert.partialDeepStrictEqual(result, {
       error: true,
       meta: {
         pattern: 'bar:1',
@@ -147,7 +150,7 @@ describe('gateway', () => {
     })
 
     // undefs removed
-    expect(Object.keys(result.out)).toEqual(['meta$', 'name', 'id', 'message'])
+    assert.deepEqual(Object.keys(result.out), ['meta$', 'name', 'id', 'message'])
 
     const s1 = Seneca({ legacy: false })
       .test()
@@ -162,7 +165,7 @@ describe('gateway', () => {
     result.out.meta$.id = 'METAID'
     result.meta = { pattern: result.meta.pattern }
 
-    expect(result).toMatchObject({
+    assert.partialDeepStrictEqual(result, {
       error: true,
       meta: {
         pattern: 'bar:1',
@@ -211,15 +214,15 @@ describe('gateway', () => {
     let handler1 = seneca.export('gateway/handler')
 
 
-    expect(await seneca.post('qaz:2')).toEqual({ x: { qaz: 2 } })
-    expect(await seneca.post('foo:1')).toEqual({ x: { foo: 1 } })
-    expect(await seneca.post('foo:2')).toEqual({ x: { foo: 2 } })
-    expect(await seneca.post('bar:a,zed:b')).toEqual({ x: { bar: 'a', zed: 'b' } })
-    expect(await seneca.post('bar:b,zed:b')).toEqual({ x: { bar: 'b', zed: 'b' } })
-    expect(await seneca.post('bad:true,qaz:2')).toEqual({ x: { qaz: 2 } })
+    assert.deepEqual(await seneca.post('qaz:2'), { x: { qaz: 2 } })
+    assert.deepEqual(await seneca.post('foo:1'), { x: { foo: 1 } })
+    assert.deepEqual(await seneca.post('foo:2'), { x: { foo: 2 } })
+    assert.deepEqual(await seneca.post('bar:a,zed:b'), { x: { bar: 'a', zed: 'b' } })
+    assert.deepEqual(await seneca.post('bar:b,zed:b'), { x: { bar: 'b', zed: 'b' } })
+    assert.deepEqual(await seneca.post('bad:true,qaz:2'), { x: { qaz: 2 } })
 
     let res = await handler1({ foo: 1 })
-    expect(res).toMatchObject({
+    assert.partialDeepStrictEqual(res, {
       error: false,
       out: { x: { foo: 1 }, 'meta$': {} },
       meta: {
@@ -230,7 +233,7 @@ describe('gateway', () => {
 
     res = await handler1({ foo: 2 })
     // console.log(res)
-    expect(res).toMatchObject({
+    assert.partialDeepStrictEqual(res, {
       error: true,
       out: {
         'meta$': { id: undefined },
@@ -243,7 +246,7 @@ describe('gateway', () => {
     })
 
     res = await handler1({ bar: 'a', zed: 'b' })
-    expect(res).toMatchObject({
+    assert.partialDeepStrictEqual(res, {
       error: false,
       out: { x: { bar: 'a', zed: 'b' }, 'meta$': {} },
       meta: {
@@ -253,7 +256,7 @@ describe('gateway', () => {
     })
 
     res = await handler1({ bar: 'b', zed: 'b' })
-    expect(res).toMatchObject({
+    assert.partialDeepStrictEqual(res, {
       error: true,
       out: {
         'meta$': { id: undefined },
@@ -266,7 +269,7 @@ describe('gateway', () => {
     })
 
     res = await handler1({ bad: true, qaz: 2 })
-    expect(res).toMatchObject({
+    assert.partialDeepStrictEqual(res, {
       error: true,
       out: {
         'meta$': { id: undefined },
@@ -298,21 +301,21 @@ describe('gateway', () => {
     let handler1 = seneca.export('gateway/handler')
 
 
-    expect(await seneca.post('foo:1,a:2,x:11')).toEqual({ x: 11, n: 'foo' })
-    expect(await seneca.post('foo:1,b:3,c:4,x:22')).toEqual({ x: 22, n: 'foo' })
+    assert.deepEqual(await seneca.post('foo:1,a:2,x:11'), { x: 11, n: 'foo' })
+    assert.deepEqual(await seneca.post('foo:1,b:3,c:4,x:22'), { x: 22, n: 'foo' })
 
-    expect(await handler1({ foo: 1, a: 2, x: 11 })).toMatchObject({ out: { x: 11, n: 'foo' } })
-    expect(await handler1({ foo: 1, b: 3, c: 4, x: 22 }))
-      .toMatchObject({ out: { x: 22, n: 'foo' } })
+    assert.partialDeepStrictEqual(await handler1({ foo: 1, a: 2, x: 11 }), { out: { x: 11, n: 'foo' } })
+    assert.partialDeepStrictEqual(await handler1({ foo: 1, b: 3, c: 4, x: 22 }),
+      { out: { x: 22, n: 'foo' } })
 
-    expect(await handler1({ foo: 1, a: 3, x: 44 })).toMatchObject({
+    assert.partialDeepStrictEqual(await handler1({ foo: 1, a: 3, x: 44 }), {
       error: true,
       out: {
         code: 'not-allowed',
       }
     })
 
-    expect(await handler1({ foo: 1, bar: 2, x: 33 })).toMatchObject({
+    assert.partialDeepStrictEqual(await handler1({ foo: 1, bar: 2, x: 33 }), {
       error: true,
       out: {
         code: 'not-allowed',
@@ -344,32 +347,32 @@ describe('gateway', () => {
     let handler = seneca.export('gateway/handler')
 
     // An object or an array is present, so a '*' parameter matches it.
-    expect(await handler({ role: 'entity', cmd: 'save', ent: { id: 'e1' } }))
-      .toMatchObject({ out: { ok: true, cmd: 'save' } })
-    expect(await handler({ role: 'entity', cmd: 'list', q: { name: 'a' } }))
-      .toMatchObject({ out: { ok: true, cmd: 'list' } })
-    expect(await handler({ role: 'entity', cmd: 'list', tags: ['a', 'b'] }))
-      .toMatchObject({ out: { ok: true, cmd: 'list' } })
-    expect(await handler({ role: 'entity', cmd: 'list', q: 'name:a' }))
-      .toMatchObject({ out: { ok: true, cmd: 'list' } })
+    assert.partialDeepStrictEqual(await handler({ role: 'entity', cmd: 'save', ent: { id: 'e1' } }),
+      { out: { ok: true, cmd: 'save' } })
+    assert.partialDeepStrictEqual(await handler({ role: 'entity', cmd: 'list', q: { name: 'a' } }),
+      { out: { ok: true, cmd: 'list' } })
+    assert.partialDeepStrictEqual(await handler({ role: 'entity', cmd: 'list', tags: ['a', 'b'] }),
+      { out: { ok: true, cmd: 'list' } })
+    assert.partialDeepStrictEqual(await handler({ role: 'entity', cmd: 'list', q: 'name:a' }),
+      { out: { ok: true, cmd: 'list' } })
 
-    expect(await handler({ role: 'entity', cmd: 'save' })).toMatchObject({
+    assert.partialDeepStrictEqual(await handler({ role: 'entity', cmd: 'save' }), {
       error: true,
       out: { code: 'not-allowed' }
     })
-    expect(await handler({ role: 'entity', cmd: 'save', ent: null }))
-      .toMatchObject({ error: true, out: { code: 'not-allowed' } })
+    assert.partialDeepStrictEqual(await handler({ role: 'entity', cmd: 'save', ent: null }),
+      { error: true, out: { code: 'not-allowed' } })
 
     // An exact value or a glob matches only a string, a number or a
     // boolean, never an object or an array.
-    expect(await handler({ role: 'note', cmd: 'load', owner: 'alice' }))
-      .toMatchObject({ out: { ok: true, cmd: 'load' } })
-    expect(await handler({ role: 'note', cmd: 'load', owner: { name: 'alice' } }))
-      .toMatchObject({ error: true, out: { code: 'not-allowed' } })
-    expect(await handler({ role: 'note', cmd: 'load', group: 'admin' }))
-      .toMatchObject({ out: { ok: true, cmd: 'load' } })
-    expect(await handler({ role: 'note', cmd: 'load', group: ['admin'] }))
-      .toMatchObject({ error: true, out: { code: 'not-allowed' } })
+    assert.partialDeepStrictEqual(await handler({ role: 'note', cmd: 'load', owner: 'alice' }),
+      { out: { ok: true, cmd: 'load' } })
+    assert.partialDeepStrictEqual(await handler({ role: 'note', cmd: 'load', owner: { name: 'alice' } }),
+      { error: true, out: { code: 'not-allowed' } })
+    assert.partialDeepStrictEqual(await handler({ role: 'note', cmd: 'load', group: 'admin' }),
+      { out: { ok: true, cmd: 'load' } })
+    assert.partialDeepStrictEqual(await handler({ role: 'note', cmd: 'load', group: ['admin'] }),
+      { error: true, out: { code: 'not-allowed' } })
   })
 
 
@@ -392,27 +395,27 @@ describe('gateway', () => {
     const load = { role: 'note', cmd: 'load' }
     const denied = { error: true, out: { code: 'not-allowed' } }
 
-    expect(await handler({ ...load, group: 'admin' }))
-      .toMatchObject({ out: { ok: true } })
-    expect(await handler({ ...load, group: {} })).toMatchObject(denied)
-    expect(await handler({ ...load, group: ['admin'] })).toMatchObject(denied)
+    assert.partialDeepStrictEqual(await handler({ ...load, group: 'admin' }),
+      { out: { ok: true } })
+    assert.partialDeepStrictEqual(await handler({ ...load, group: {} }), denied)
+    assert.partialDeepStrictEqual(await handler({ ...load, group: ['admin'] }), denied)
 
-    expect(await handler({ ...load, kind: 'is-present' }))
-      .toMatchObject({ out: { ok: true } })
-    expect(await handler({ ...load, kind: { a: 1 } })).toMatchObject(denied)
+    assert.partialDeepStrictEqual(await handler({ ...load, kind: 'is-present' }),
+      { out: { ok: true } })
+    assert.partialDeepStrictEqual(await handler({ ...load, kind: { a: 1 } }), denied)
 
-    expect(await handler({ ...load, label: '' }))
-      .toMatchObject({ out: { ok: true } })
-    expect(await handler({ ...load, label: [] })).toMatchObject(denied)
+    assert.partialDeepStrictEqual(await handler({ ...load, label: '' }),
+      { out: { ok: true } })
+    assert.partialDeepStrictEqual(await handler({ ...load, label: [] }), denied)
 
     // An object under '*' with every other value matching, and not
     // otherwise.
-    expect(await handler({ ...load, tag: ['a'], owner: 'alice' }))
-      .toMatchObject({ out: { ok: true } })
-    expect(await handler({ ...load, tag: ['a'], owner: 'bob' }))
-      .toMatchObject(denied)
-    expect(await handler({ ...load, tag: ['a'], owner: { n: 'alice' } }))
-      .toMatchObject(denied)
+    assert.partialDeepStrictEqual(await handler({ ...load, tag: ['a'], owner: 'alice' }),
+      { out: { ok: true } })
+    assert.partialDeepStrictEqual(await handler({ ...load, tag: ['a'], owner: 'bob' }),
+      denied)
+    assert.partialDeepStrictEqual(await handler({ ...load, tag: ['a'], owner: { n: 'alice' } }),
+      denied)
   })
 
 })
