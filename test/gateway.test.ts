@@ -418,5 +418,27 @@ describe('gateway', () => {
       denied)
   })
 
+
+  test('allow-params-typed-values', async () => {
+    // A value of an allowed parameter keeps its type.
+    const seneca = Seneca({ legacy: false }).test().use(Gateway, {
+      allow: { 'role:note,cmd:load': ['x:1', 'y:"1"'] }
+    })
+      .message('role:note,cmd:load', async function(msg: any) {
+        return { ok: true }
+      })
+
+    await seneca.ready()
+    let handler = seneca.export('gateway/handler')
+    const load = { role: 'note', cmd: 'load' }
+    const allowed = { out: { ok: true } }
+    const denied = { error: true, out: { code: 'not-allowed' } }
+
+    assert.partialDeepStrictEqual(await handler({ ...load, x: 1 }), allowed)
+    assert.partialDeepStrictEqual(await handler({ ...load, x: '1' }), denied)
+    assert.partialDeepStrictEqual(await handler({ ...load, y: '1' }), allowed)
+    assert.partialDeepStrictEqual(await handler({ ...load, y: 1 }), denied)
+  })
+
 })
 

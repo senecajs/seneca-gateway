@@ -62,7 +62,7 @@ function gateway(options) {
         if (0 === objects.length) {
             return allowParams.find(msg);
         }
-        let found = paramPatterns.get(allowParams).find(subject, false, true)
+        let found = paramPatterns.get(allowParams).collect(subject)
             .find((entry) => objects.every((key) => undefined === entry.pattern[key] || '*' === entry.pattern[key]));
         return found ? found.data : null;
     }
