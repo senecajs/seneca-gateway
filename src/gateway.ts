@@ -132,7 +132,7 @@ function gateway(this: Seneca.Instance, options: GatewayOptions) {
       return allowParams.find(msg)
     }
 
-    let found = paramPatterns.get(allowParams).find(subject, false, true)
+    let found = paramPatterns.get(allowParams).collect(subject)
       .find((entry: any) => objects.every((key: string) =>
         undefined === entry.pattern[key] || '*' === entry.pattern[key]))
 

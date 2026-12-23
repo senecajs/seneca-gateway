@@ -37,3 +37,11 @@ First entry of this change log. Earlier versions are on npm and in the git histo
   `src/`, as jest did, with no threshold. jest, `@types/jest`, esbuild,
   esbuild-jest, `jest.config.js` and the `test-watch` script are
   removed. The repository has an `.nvmrc` that selects Node.js 24.
+* The values of the `allow` option keep their type, as pattern values do on
+  Seneca 4. An allowed parameter `x:1` allows a message with the number
+  `1`, and refuses one with the string `'1'` as `not-allowed`, which
+  Seneca 3 allowed. Write `x:"1"` to allow the string. A glob matches only
+  strings.
+* A value of a message body matches a pattern with the same type only:
+  `{"id": 7}` runs the action for `id:7`, and `{"id": "7"}` that for
+  `id:"7"`.
