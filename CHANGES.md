@@ -28,6 +28,10 @@ First entry of this change log. Earlier versions are on npm and in the git histo
 * An allowed parameter pattern whose own value is a list, such as
   `ids:[1,2]`, makes the plugin fail to load, which stops Seneca. With
   Seneca 3 it matched the text `1,2`.
+* An allowed parameter pattern with a value of `null` or `undefined`, such as
+  `zone:null` or `{ zone: null }`, makes the plugin fail to load, which
+  stops Seneca. Seneca 3 ignored that parameter, so leave it out to allow
+  the same messages.
 * Tests run on the Node.js test runner (`node:test`) with
   `node:assert/strict` instead of jest 29. The tests stay in
   TypeScript: `npm test` compiles them with `src/` into `dist-test/`
